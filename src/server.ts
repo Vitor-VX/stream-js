@@ -50,13 +50,24 @@ app.post('/api/webrtc/offer', async (req, res) => {
     });
 
     try {
-        const offer = req.body.offer || req.body;
+        // AQUI ESTÁ A CORREÇÃO:
+        let offer = req.body.offer || req.body;
+        
+        // Se vier como string pura (ex: "v=0...")
+        if (typeof offer === 'string') {
+            offer = { type: 'offer', sdp: offer };
+        } 
+        // Se vier como objeto mas sem o 'type' (que é o que o seu Express faz)
+        else if (offer.sdp && !offer.type) {
+            offer = { type: 'offer', sdp: offer.sdp };
+        }
+
         await currentPc.setRemoteDescription(offer);
 
         const answer = await currentPc.createAnswer();
         await currentPc.setLocalDescription(answer);
 
-        // ESPERA O ICE GATHERING TERMINAR (Para o navegador receber os IPs do servidor)
+        // Espera o ICE Gathering terminar (para não precisar de Trickle ICE)
         await new Promise<void>((resolve) => {
             if (currentPc!.iceGatheringState === 'complete') {
                 resolve();
