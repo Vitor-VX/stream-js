@@ -23,11 +23,11 @@ wss.on('connection', (ws, req) => {
     const url = new URL(req.url || '', `http://${req.headers.host}`);
     const token = url.searchParams.get('token');
 
-    if (token !== SECRET_TOKEN) {
-        console.log("[VPS] Tentativa bloqueada: Token inválido!");
-        ws.close(1008, "Não autorizado");
-        return;
-    }
+    // if (token !== SECRET_TOKEN) {
+    //     console.log("[VPS] Tentativa bloqueada: Token inválido!");
+    //     ws.close(1008, "Não autorizado");
+    //     return;
+    // }
 
     console.log("[VPS] PC (C#) conectado com sucesso!");
     pcConnection = ws;
