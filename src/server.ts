@@ -60,25 +60,28 @@ app.post('/api/webrtc/offer', async (req, res) => {
 
     try {
         let offer = req.body.offer || req.body;
+        if (typeof offer === 'string') offer = { type: 'offer', sdp: offer };
+        if (offer.sdp && !offer.type) offer = { type: 'offer', sdp: offer.sdp };
 
-        // O Express manda como objeto { sdp: "..." }. O werift exige { type: "offer", sdp: "..." }
-        if (typeof offer === 'string') {
-            offer = { type: 'offer', sdp: offer };
-        } else if (offer.sdp && !offer.type) {
-            offer = { type: 'offer', sdp: offer.sdp };
+        // --- CORREÇÃO AQUI ---
+        // Conta quantas m-lines de áudio e vídeo o frontend mandou
+        const audioCount = (offer.sdp.match(/^m=audio/gm) || []).length;
+        const videoCount = (offer.sdp.match(/^m=video/gm) || []).length;
+
+        // Adiciona transceivers no werift para espelhar a oferta
+        // (recvonly significa que o werift aceita a linha mas não envia dados por ela)
+        for (let i = 0; i < audioCount; i++) {
+            currentPc.addTransceiver('audio', { direction: 'recvonly' });
         }
+        for (let i = 0; i < videoCount; i++) {
+            currentPc.addTransceiver('video', { direction: 'recvonly' });
+        }
+        // ---------------------
 
-        // CORREÇÃO CRÍTICA: O werift às vezes se perde com o SDP gigante do Chrome.
-        // Vamos salvar o objeto formatado.
-        const sessionDesc = new RTCSessionDescription(offer.type, offer.sdp);
-
-        await currentPc.setRemoteDescription(sessionDesc);
-        console.log("[VPS] SDP Remoto aceito.");
-
+        await currentPc.setRemoteDescription(offer);
         const answer = await currentPc.createAnswer();
         await currentPc.setLocalDescription(answer);
 
-        // Espera o ICE Gathering terminar
         await new Promise<void>((resolve) => {
             if (currentPc!.iceGatheringState === 'complete') resolve();
             else {
@@ -88,7 +91,7 @@ app.post('/api/webrtc/offer', async (req, res) => {
             }
         });
 
-        console.log("[VPS] SDP Answer pronto.");
+        console.log("[VPS] SDP Answer gerado com sucesso.");
         res.json({
             sdp: currentPc.localDescription?.sdp,
             type: currentPc.localDescription?.type
