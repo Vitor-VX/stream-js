@@ -3,12 +3,16 @@ import { RTCPeerConnection, RTCIceCandidate } from 'werift';
 import express from 'express';
 import cors from 'cors';
 
+import http from 'http';
+
 const app = express();
 app.use(cors());
 app.use(express.json());
 
+const server = http.createServer(app);
+
 // Servidor WebSocket para o C#
-const wss = new WebSocketServer({ port: 3453 });
+const wss = new WebSocketServer({ server });
 let pcConnection: any = null;
 
 // Variável global para manter a conexão WebRTC ativa
@@ -91,4 +95,4 @@ app.post('/api/webrtc/candidate', async (req, res) => {
 });
 
 // Nota: Mudei a porta do log para 3453 para bater com o listen
-app.listen(3453, () => console.log("[VPS] WebRTC Gateway rodando na porta 3453"));
+server.listen(3453, () => console.log("[VPS] WebRTC Gateway rodando na porta 3453"));
