@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "tsc src/server.ts"
+    "build": "esbuild src/server.ts --bundle --platform=node --packages=external --format=esm --outfile=dist/server.js"
   },
   "keywords": [],
   "author": "",

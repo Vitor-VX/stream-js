@@ -47,4 +47,4 @@ app.post('/api/webrtc/offer', async (req, res) => {
     }
 });
 
-app.listen(8081, () => console.log("[VPS] WebRTC Gateway rodando na porta 8081"));
+app.listen(3453, () => console.log("[VPS] WebRTC Gateway rodando na porta 8081"));
