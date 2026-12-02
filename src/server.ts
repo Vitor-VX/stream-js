@@ -82,14 +82,14 @@ app.post('/api/webrtc/offer', async (req, res) => {
         const answer = await currentPc.createAnswer();
         await currentPc.setLocalDescription(answer);
 
-        await new Promise<void>((resolve) => {
-            if (currentPc!.iceGatheringState === 'complete') resolve();
-            else {
-                currentPc!.iceGatheringStateChange.subscribe((state) => {
-                    if (state === 'complete') resolve();
-                });
-            }
-        });
+        // await new Promise<void>((resolve) => {
+        //     if (currentPc!.iceGatheringState === 'complete') resolve();
+        //     else {
+        //         currentPc!.iceGatheringStateChange.subscribe((state) => {
+        //             if (state === 'complete') resolve();
+        //         });
+        //     }
+        // });
 
         console.log("[VPS] SDP Answer gerado com sucesso.");
         res.json({
