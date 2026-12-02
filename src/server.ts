@@ -7,7 +7,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-const wss = new WebSocketServer({ port: 8082 });
+const wss = new WebSocketServer({ port: 3453 });
 let pcConnection: any = null;
 
 wss.on('connection', (ws) => {
