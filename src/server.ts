@@ -114,4 +114,6 @@ app.post('/api/webrtc/candidate', async (req, res) => {
     }
 });
 
-server.listen(3453, () => console.log("[VPS] WebRTC Gateway rodando na porta 3453"));
+server.listen(3453, '0.0.0.0', () => {
+    console.log("[VPS] WebRTC Gateway (HTTP + WS) rodando na porta 3453");
+});
