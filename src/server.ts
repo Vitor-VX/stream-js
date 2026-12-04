@@ -8,7 +8,6 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Captura erros globais para o servidor NÃO cair
 process.on('uncaughtException', (err) => console.error('[VPS] Erro Crítico:', err));
 process.on('unhandledRejection', (err) => console.error('[VPS] Promise Rejeitada:', err));
 
@@ -23,6 +22,7 @@ wss.on('connection', (ws, req) => {
     const url = new URL(req.url || '', `http://${req.headers.host}`);
     const token = url.searchParams.get('token');
 
+    // Descomente para produção
     // if (token !== SECRET_TOKEN) {
     //     console.log("[VPS] Tentativa bloqueada: Token inválido!");
     //     ws.close(1008, "Não autorizado");
@@ -31,7 +31,16 @@ wss.on('connection', (ws, req) => {
 
     console.log("[VPS] PC (C#) conectado com sucesso!");
     pcConnection = ws;
-    ws.on('message', (data) => console.log("[VPS] Recebido do PC:", data.toString()));
+    
+    ws.on('message', (data) => {
+        // O C# pode enviar ACKs no futuro, mas por enquanto apenas logamos
+        console.log("[VPS] Recebido do PC:", data.toString());
+    });
+    
+    ws.on('close', () => {
+        console.log("[VPS] PC (C#) desconectado.");
+        pcConnection = null;
+    });
 });
 
 app.get('/api/ice-servers', (req, res) => {
@@ -50,10 +59,17 @@ app.post('/api/webrtc/offer', async (req, res) => {
         iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }]
     });
 
+    // NOVA LÓGICA: Recebendo o pacote binário via DataChannel
     currentPc.onDataChannel.subscribe((channel) => {
-        channel.onMessage.subscribe((msg) => {
+        console.log(`[VPS] DataChannel aberto: ${channel.label}`);
+        
+        // Correção do TypeScript: aceita string ou Buffer
+        channel.onMessage.subscribe((msg: string | Buffer) => {
             if (pcConnection && pcConnection.readyState === 1) {
-                pcConnection.send(msg);
+                // Converte para Buffer se por acaso vier como string (não deve acontecer, mas segurança)
+                const bufferMsg = Buffer.isBuffer(msg) ? msg : Buffer.from(msg);
+                // Repassa o binário puro para o C#
+                pcConnection.send(bufferMsg, { binary: true });
             }
         });
     });
@@ -63,33 +79,15 @@ app.post('/api/webrtc/offer', async (req, res) => {
         if (typeof offer === 'string') offer = { type: 'offer', sdp: offer };
         if (offer.sdp && !offer.type) offer = { type: 'offer', sdp: offer.sdp };
 
-        // --- CORREÇÃO AQUI ---
-        // Conta quantas m-lines de áudio e vídeo o frontend mandou
         const audioCount = (offer.sdp.match(/^m=audio/gm) || []).length;
         const videoCount = (offer.sdp.match(/^m=video/gm) || []).length;
 
-        // Adiciona transceivers no werift para espelhar a oferta
-        // (recvonly significa que o werift aceita a linha mas não envia dados por ela)
-        for (let i = 0; i < audioCount; i++) {
-            currentPc.addTransceiver('audio', { direction: 'recvonly' });
-        }
-        for (let i = 0; i < videoCount; i++) {
-            currentPc.addTransceiver('video', { direction: 'recvonly' });
-        }
-        // ---------------------
+        for (let i = 0; i < audioCount; i++) currentPc.addTransceiver('audio', { direction: 'recvonly' });
+        for (let i = 0; i < videoCount; i++) currentPc.addTransceiver('video', { direction: 'recvonly' });
 
         await currentPc.setRemoteDescription(offer);
         const answer = await currentPc.createAnswer();
         await currentPc.setLocalDescription(answer);
-
-        // await new Promise<void>((resolve) => {
-        //     if (currentPc!.iceGatheringState === 'complete') resolve();
-        //     else {
-        //         currentPc!.iceGatheringStateChange.subscribe((state) => {
-        //             if (state === 'complete') resolve();
-        //         });
-        //     }
-        // });
 
         console.log("[VPS] SDP Answer gerado com sucesso.");
         res.json({
